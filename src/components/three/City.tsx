@@ -3,6 +3,10 @@
 // Blocky city: flat-shaded box towers from the shared layout (lib/cityData). Minecraft
 // look — matte, no glass reflections — but windows still glow at night via an emissive
 // map (the lived-in city). Footprints here are exactly what the Player collides with.
+// ponytail: renders ~1089 individual shadow-casting meshes. If FPS drops, first lever is
+// castShadow={false} on the building mesh (keep receiveShadow). Only if still slow, move
+// to InstancedMesh — but that loses per-building texture tiling; would need a per-instance
+// UV-scale attribute via onBeforeCompile to preserve the Minecraft block look. Measure first.
 
 import { useMemo } from "react";
 import * as THREE from "three";
