@@ -27,7 +27,7 @@ export const PROJECTS: Project[] = [
     live: "https://pulsemvp.vercel.app",
     repo: "https://github.com/ez1z/pulse",
     accent: "#f0a07a",
-    position: [3, 0, 3],
+    position: [180, 0, -120],
     height: 7,
   },
   {
@@ -39,7 +39,7 @@ export const PROJECTS: Project[] = [
     live: "https://unipathtm.vercel.app",
     repo: "https://github.com/ez1z/unipath",
     accent: "#7fb0ff",
-    position: [6.5, 0, 0.5],
+    position: [230, 0, -90],
     height: 8.5,
   },
   {
@@ -50,7 +50,7 @@ export const PROJECTS: Project[] = [
     stack: ["Flutter", "Dart", "Offline-first", "Feature-first arch", "Local notifications"],
     repo: "https://github.com/ez1z/aegis",
     accent: "#8fd6a8",
-    position: [3.5, 0, -2.5],
+    position: [150, 0, -170],
     height: 6,
   },
   {
@@ -61,7 +61,7 @@ export const PROJECTS: Project[] = [
     stack: ["Next.js", "TypeScript", "Socket.IO", "Tailwind", "Framer Motion"],
     repo: "https://github.com/ez1z/partnerUp",
     accent: "#5fd0d6",
-    position: [7.5, 0, -3.5],
+    position: [260, 0, -160],
     height: 5.5,
   },
 ];

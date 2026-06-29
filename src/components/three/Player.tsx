@@ -9,18 +9,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import BlockyCharacter from "./BlockyCharacter";
-import { getBuildings } from "@/lib/cityData";
+import { getBuildings, getBounds } from "@/lib/cityData";
 import { PROJECTS } from "@/lib/projects";
 import { useAstra } from "@/lib/store";
 
-const R = 0.45; // player radius
-const WALK = 5;
-const RUN = 9;
+const R = 0.5; // player radius
+const WALK = 14;  // m/s — real city is large
+const RUN = 32;
 const GRAVITY = 22;
 const JUMP = 8.5;
-const CAM_DIST = 7;
-const CAM_HEIGHT = 4.5;
-const BOUND = 42; // world edge — keeps the player on the map
+const CAM_DIST = 9;
+const CAM_HEIGHT = 5;
+
+// World bounds (computed once from OSM data, ~±2993m × ±2772m)
+const B = getBounds();
+// ponytail: brute-force clamp, no spatial hash needed
+const clampX = (x: number) => THREE.MathUtils.clamp(x, B.minX + 2, B.maxX - 2);
+const clampZ = (z: number) => THREE.MathUtils.clamp(z, B.minZ + 2, B.maxZ - 2);
 
 function lerpAngle(a: number, b: number, t: number) {
   const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -30,9 +35,9 @@ function lerpAngle(a: number, b: number, t: number) {
 export default function Player() {
   const gl = useThree((s) => s.gl);
   const group = useRef<THREE.Group>(null);
-  const pos = useRef(new THREE.Vector3(0, 0, 8));
+  const pos = useRef(new THREE.Vector3(0, 0, 0));
   const velY = useRef(0);
-  const camYaw = useRef(Math.PI); // camera orbit angle (mouse-controlled)
+  const camOffset = useRef(0); // mouse peek offset — decays to 0 while moving
   const camPitch = useRef(0.5); // camera elevation (mouse-controlled)
   const faceYaw = useRef(Math.PI);
   const keys = useRef<Record<string, boolean>>({});
@@ -94,7 +99,8 @@ export default function Player() {
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
-      camYaw.current -= e.movementX * 0.0035;
+      // Accumulate peek offset; clamp to ±π so it can't flip 180°
+      camOffset.current = THREE.MathUtils.clamp(camOffset.current - e.movementX * 0.0035, -Math.PI, Math.PI);
       camPitch.current = THREE.MathUtils.clamp(camPitch.current + e.movementY * 0.0035, 0.12, 1.2);
     };
     dom.addEventListener("pointerdown", onDown);
@@ -117,14 +123,19 @@ export default function Player() {
       return;
     }
 
-    // Teleport (terminal `goto` / desktop icons)
+    // Teleport (terminal `goto` / desktop icons) — snap camera behind Steve.
     if (store.teleportTarget) {
       pos.current.set(store.teleportTarget[0], store.teleportTarget[1], store.teleportTarget[2]);
       velY.current = 0;
+      camOffset.current = 0; // clear peek so camera lands directly behind
       store.clearTeleport();
-      const fwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
-      state.camera.position.copy(pos.current).addScaledVector(fwd, -CAM_DIST).add(new THREE.Vector3(0, CAM_HEIGHT, 0));
+      const snapFwd = new THREE.Vector3(Math.sin(faceYaw.current), 0, Math.cos(faceYaw.current));
+      state.camera.position.copy(pos.current).addScaledVector(snapFwd, -CAM_DIST).add(new THREE.Vector3(0, CAM_HEIGHT, 0));
     }
+
+    // Camera yaw = Steve's facing + decaying mouse peek offset.
+    // Movement input is computed from this same yaw so screen-forward = away-from-camera.
+    const camYaw = faceYaw.current + camOffset.current;
 
     const uiBlocked = store.terminalOpen || !!store.activeWindow;
     const k = keys.current;
@@ -132,13 +143,15 @@ export default function Player() {
     const s = (!uiBlocked && (k.KeyD || k.ArrowRight) ? 1 : 0) - (!uiBlocked && (k.KeyA || k.ArrowLeft) ? 1 : 0);
     const run = !uiBlocked && (k.ShiftLeft || k.ShiftRight);
 
-    const fwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
+    const fwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
     // screen-right = cross(forward, up); the old sign was flipped (A/D were swapped).
-    const right = new THREE.Vector3(-Math.cos(camYaw.current), 0, Math.sin(camYaw.current));
+    const right = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw));
     const move = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
     const isMoving = move.lengthSq() > 0.0001;
 
     if (isMoving) {
+      // Peek offset eases back to 0 while walking so camera swings behind Steve.
+      camOffset.current = THREE.MathUtils.damp(camOffset.current, 0, 3, dt);
       move.normalize();
       const targetYaw = Math.atan2(move.x, move.z);
       faceYaw.current = lerpAngle(faceYaw.current, targetYaw, 1 - Math.exp(-dt * 14));
@@ -148,8 +161,8 @@ export default function Player() {
       if (!blocked(nx, pos.current.z, pos.current.y)) pos.current.x = nx;
       if (!blocked(pos.current.x, nz, pos.current.y)) pos.current.z = nz;
       // World boundary — invisible walls so you can never leave the map.
-      pos.current.x = THREE.MathUtils.clamp(pos.current.x, -BOUND, BOUND);
-      pos.current.z = THREE.MathUtils.clamp(pos.current.z, -BOUND, BOUND);
+      pos.current.x = clampX(pos.current.x);
+      pos.current.z = clampZ(pos.current.z);
       store.completeTask("first-steps");
     }
 
@@ -167,11 +180,12 @@ export default function Player() {
       group.current.rotation.y = faceYaw.current;
     }
 
-    // Orbit follow camera (mouse-controlled yaw + pitch)
+    // Follow camera: trails Steve's facing (camYaw) with mouse peek-offset decaying while moving.
+    // Exponential lerp to desired position prevents jarring jumps.
     const cp = camPitch.current;
     const horiz = CAM_DIST * Math.cos(cp);
     const vert = CAM_DIST * Math.sin(cp) + 1.4;
-    const camFwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
+    const camFwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
     const desired = pos.current.clone().addScaledVector(camFwd, -horiz).add(new THREE.Vector3(0, vert, 0));
     state.camera.position.lerp(desired, 1 - Math.exp(-dt * 10));
     state.camera.lookAt(pos.current.x, pos.current.y + 1.6, pos.current.z);
@@ -188,7 +202,7 @@ export default function Player() {
   });
 
   return (
-    <group ref={group} position={[0, 0, 8]}>
+    <group ref={group} position={[0, 0, 0]}>
       <BlockyCharacter moving={moving} running={running} />
     </group>
   );
