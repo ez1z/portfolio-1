@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Astra is always the cinematic dark experience — no light mode. */
+body {
+  background: #000;
+  color: #e9edf2;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow: hidden;
+}
