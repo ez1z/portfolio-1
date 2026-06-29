@@ -1,77 +1,81 @@
 "use client";
 
-// Phase 1 placeholder city: themed boxes on a grid. Deliberately primitive —
-// it carries the whole flow (boot, camera, terminal, windows) until bespoke GLTF
-// models swap in around Phase 4. ponytail: boxes now, models when the flow is locked.
+// Blocky city: flat-shaded box towers from the shared layout (lib/cityData). Minecraft
+// look — matte, no glass reflections — but windows still glow at night via an emissive
+// map (the lived-in city). Footprints here are exactly what the Player collides with.
 
 import { useMemo } from "react";
-import { useAstra } from "@/lib/store";
+import * as THREE from "three";
+import { getBuildings } from "@/lib/cityData";
+import { blockGridTexture } from "@/lib/textures";
+import { useAstra, type TimeOfDay } from "@/lib/store";
 
-interface Building {
-  key: number;
-  position: [number, number, number];
-  size: [number, number, number];
-  color: string;
-}
+const NIGHT_GLOW: Record<TimeOfDay, number> = { day: 0, dawn: 0.2, evening: 0.9, night: 1.6 };
 
-// Design-language palette: white concrete + glass navy, a few warm/sky accents.
-const PALETTE = ["#e9edf2", "#dfe5ec", "#c9d3df", "#1f2a44", "#2b3a5e"];
-const ACCENTS = ["#7fb0ff", "#8fd6a8", "#ffd9a0"];
-
-// Deterministic pseudo-random so the skyline is stable across renders/SSR.
-function rng(seed: number) {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-function useCity(): Building[] {
-  return useMemo(() => {
-    const rand = rng(42);
-    const buildings: Building[] = [];
-    const span = 5; // grid half-extent -> ~11x11 blocks, minus a road gap
-    let key = 0;
-    for (let gx = -span; gx <= span; gx++) {
-      for (let gz = -span; gz <= span; gz++) {
-        // Leave cross-shaped avenues for the "roads".
-        if (gx === 0 || gz === 0) continue;
-        if (rand() < 0.18) continue; // gaps = parks/plazas
-        const h = 0.8 + rand() * (Math.abs(gx) + Math.abs(gz) < 4 ? 7 : 3.5);
-        const w = 0.7 + rand() * 0.5;
-        const accent = rand() < 0.08;
-        buildings.push({
-          key: key++,
-          position: [gx * 2.2, h / 2, gz * 2.2],
-          size: [w, h, w],
-          color: accent
-            ? ACCENTS[Math.floor(rand() * ACCENTS.length)]
-            : PALETTE[Math.floor(rand() * PALETTE.length)],
-        });
+let windowTex: THREE.Texture | null = null;
+function getWindowTexture(): THREE.Texture {
+  if (windowTex) return windowTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, 64, 64);
+  const cols = 5;
+  const rows = 7;
+  const pad = 2;
+  const cw = 64 / cols;
+  const ch = 64 / rows;
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      if (Math.random() < 0.35) {
+        const warm = 200 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgb(${warm}, ${Math.floor(warm * 0.9)}, ${Math.floor(warm * 0.72)})`;
+        ctx.fillRect(x * cw + pad, y * ch + pad, cw - pad * 2, ch - pad * 2);
       }
     }
-    return buildings;
-  }, []);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 3);
+  tex.magFilter = THREE.NearestFilter; // crisp, blocky windows
+  windowTex = tex;
+  return tex;
 }
 
 export default function City() {
-  const buildings = useCity();
+  const buildings = useMemo(() => getBuildings(), []);
   const wireframe = useAstra((s) => s.wireframe);
+  const timeOfDay = useAstra((s) => s.timeOfDay);
+  const tex = useMemo(() => (wireframe ? null : getWindowTexture()), [wireframe]);
+  const glow = NIGHT_GLOW[timeOfDay];
+
+  // Per-building block-grid map (cloned so each can tile by its own size = ~1 block/unit).
+  const grids = useMemo(() => {
+    if (wireframe) return null;
+    const base = blockGridTexture();
+    return buildings.map((b) => {
+      const t = base.clone();
+      t.needsUpdate = true;
+      t.repeat.set(Math.max(1, Math.round(b.w)), Math.max(1, Math.round(b.h)));
+      return t;
+    });
+  }, [buildings, wireframe]);
 
   return (
     <group>
-      {/* Ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[80, 80]} />
-        <meshStandardMaterial color="#cfd6df" roughness={0.95} wireframe={wireframe} />
-      </mesh>
-
-      {buildings.map((b) => (
-        <mesh key={b.key} position={b.position} castShadow receiveShadow>
-          <boxGeometry args={b.size} />
+      {buildings.map((b, i) => (
+        <mesh key={b.key} position={[b.x, b.h / 2, b.z]} castShadow receiveShadow>
+          <boxGeometry args={[b.w, b.h, b.d]} />
           <meshStandardMaterial
             color={b.color}
-            roughness={0.5}
-            metalness={0.1}
+            map={grids ? grids[i] : null}
+            roughness={1}
+            metalness={0}
+            flatShading
+            emissive="#ffd9a8"
+            emissiveMap={tex}
+            emissiveIntensity={glow}
             wireframe={wireframe}
           />
         </mesh>

@@ -1,42 +1,37 @@
 "use client";
 
-// The 3D layer. Phase 1: a fixed hero camera on the overview pose, dawn lighting,
-// soft fog for depth. Phase 2 replaces the static camera with a rig that lerps to
-// `cameraTarget` poses. Loaded with ssr:false (see Experience.tsx) — R3F needs the DOM.
+// The 3D world. Player owns movement + the follow camera; Atmosphere owns lighting/sky;
+// Ground + City + Landmarks are the static blocky world. Loaded ssr:false (Experience).
 
+import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import City from "./City";
-import { DISTRICTS } from "@/lib/districts";
-
-const HERO = DISTRICTS.overview.pose;
+import Ground from "./Ground";
+import Landmarks from "./Landmarks";
+import Observatory from "./Observatory";
+import Atmosphere from "./Atmosphere";
+import Player from "./Player";
+import Ending from "./Ending";
+import Effects from "./Effects";
 
 export default function Scene() {
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
-      camera={{ position: HERO.position, fov: 45 }}
-      gl={{ antialias: true }}
+      dpr={[1, 1.75]}
+      camera={{ position: [0, 5, 16], fov: 50 }}
+      gl={{ antialias: false, powerPreference: "high-performance" }}
     >
-      {/* Dawn-before-sunrise mood: cool ambient + low warm key light. */}
-      <color attach="background" args={["#0b1020"]} />
-      <fog attach="fog" args={["#0b1020", 28, 70]} />
-
-      <ambientLight intensity={0.35} color="#9fb4d8" />
-      <hemisphereLight intensity={0.5} color="#bcd0f0" groundColor="#1a2238" />
-      <directionalLight
-        position={[18, 22, 10]}
-        intensity={1.1}
-        color="#ffd9a0"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-40}
-        shadow-camera-right={40}
-        shadow-camera-top={40}
-        shadow-camera-bottom={-40}
-      />
-
-      <City />
+      <Suspense fallback={null}>
+        <Atmosphere />
+        <Ground />
+        <City />
+        <Landmarks />
+        <Observatory />
+        <Player />
+        <Ending />
+        <Effects />
+      </Suspense>
     </Canvas>
   );
 }

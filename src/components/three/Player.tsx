@@ -1,0 +1,195 @@
+"use client";
+
+// Third-person character controller — hand-rolled (no physics engine) because the world
+// is flat ground + axis-aligned boxes, so AABB collision is exact and ~150 lines beats
+// pulling in a WASM physics dep on bleeding-edge React 19. Movement is camera-relative;
+// WASD/arrows move, Space jumps, Shift runs, and dragging the mouse orbits the camera.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import BlockyCharacter from "./BlockyCharacter";
+import { getBuildings } from "@/lib/cityData";
+import { PROJECTS } from "@/lib/projects";
+import { useAstra } from "@/lib/store";
+
+const R = 0.45; // player radius
+const WALK = 5;
+const RUN = 9;
+const GRAVITY = 22;
+const JUMP = 8.5;
+const CAM_DIST = 7;
+const CAM_HEIGHT = 4.5;
+const BOUND = 42; // world edge — keeps the player on the map
+
+function lerpAngle(a: number, b: number, t: number) {
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + d * t;
+}
+
+export default function Player() {
+  const gl = useThree((s) => s.gl);
+  const group = useRef<THREE.Group>(null);
+  const pos = useRef(new THREE.Vector3(0, 0, 8));
+  const velY = useRef(0);
+  const camYaw = useRef(Math.PI); // camera orbit angle (mouse-controlled)
+  const camPitch = useRef(0.5); // camera elevation (mouse-controlled)
+  const faceYaw = useRef(Math.PI);
+  const keys = useRef<Record<string, boolean>>({});
+  const jumpQueued = useRef(false);
+  const sinceSync = useRef(0);
+  const [moving, setMoving] = useState(false);
+  const [running, setRunning] = useState(false);
+
+  // Static collider footprints: buildings + landmark towers.
+  const colliders = useMemo(() => {
+    const list = getBuildings().map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, h: b.h }));
+    for (const p of PROJECTS) list.push({ x: p.position[0], z: p.position[2], w: 1.6, d: 1.6, h: p.height });
+    return list;
+  }, []);
+
+  const blocked = (px: number, pz: number, py: number) => {
+    for (const b of colliders) {
+      if (py < b.h - 0.05 && Math.abs(px - b.x) < b.w / 2 + R && Math.abs(pz - b.z) < b.d / 2 + R) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    const blockedInUI = () => {
+      const s = useAstra.getState();
+      if (s.terminalOpen || s.activeWindow) return true;
+      const el = document.activeElement;
+      return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+    };
+    const down = (e: KeyboardEvent) => {
+      if (blockedInUI()) return;
+      keys.current[e.code] = true;
+      if (e.code === "Space") jumpQueued.current = true; // latch so quick taps register
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.current[e.code] = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  // Mouse drag orbits the camera (yaw + pitch). Drag must start on the canvas so it
+  // doesn't fight clicks on the DOM overlay (icons/windows sit above the canvas).
+  useEffect(() => {
+    const dom = gl.domElement;
+    let dragging = false;
+    const onDown = () => {
+      dragging = true;
+    };
+    const onUp = () => {
+      dragging = false;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      camYaw.current -= e.movementX * 0.0035;
+      camPitch.current = THREE.MathUtils.clamp(camPitch.current + e.movementY * 0.0035, 0.12, 1.2);
+    };
+    dom.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointermove", onMove);
+    return () => {
+      dom.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [gl]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05); // clamp big frame gaps (tab refocus)
+    const store = useAstra.getState();
+
+    // The finale owns the camera — freeze the player while it plays.
+    if (store.endingActive) {
+      if (moving) setMoving(false);
+      return;
+    }
+
+    // Teleport (terminal `goto` / desktop icons)
+    if (store.teleportTarget) {
+      pos.current.set(store.teleportTarget[0], store.teleportTarget[1], store.teleportTarget[2]);
+      velY.current = 0;
+      store.clearTeleport();
+      const fwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
+      state.camera.position.copy(pos.current).addScaledVector(fwd, -CAM_DIST).add(new THREE.Vector3(0, CAM_HEIGHT, 0));
+    }
+
+    const uiBlocked = store.terminalOpen || !!store.activeWindow;
+    const k = keys.current;
+    const f = (!uiBlocked && (k.KeyW || k.ArrowUp) ? 1 : 0) - (!uiBlocked && (k.KeyS || k.ArrowDown) ? 1 : 0);
+    const s = (!uiBlocked && (k.KeyD || k.ArrowRight) ? 1 : 0) - (!uiBlocked && (k.KeyA || k.ArrowLeft) ? 1 : 0);
+    const run = !uiBlocked && (k.ShiftLeft || k.ShiftRight);
+
+    const fwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
+    // screen-right = cross(forward, up); the old sign was flipped (A/D were swapped).
+    const right = new THREE.Vector3(-Math.cos(camYaw.current), 0, Math.sin(camYaw.current));
+    const move = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
+    const isMoving = move.lengthSq() > 0.0001;
+
+    if (isMoving) {
+      move.normalize();
+      const targetYaw = Math.atan2(move.x, move.z);
+      faceYaw.current = lerpAngle(faceYaw.current, targetYaw, 1 - Math.exp(-dt * 14));
+      const speed = (run ? RUN : WALK) * dt;
+      const nx = pos.current.x + move.x * speed;
+      const nz = pos.current.z + move.z * speed;
+      if (!blocked(nx, pos.current.z, pos.current.y)) pos.current.x = nx;
+      if (!blocked(pos.current.x, nz, pos.current.y)) pos.current.z = nz;
+      // World boundary — invisible walls so you can never leave the map.
+      pos.current.x = THREE.MathUtils.clamp(pos.current.x, -BOUND, BOUND);
+      pos.current.z = THREE.MathUtils.clamp(pos.current.z, -BOUND, BOUND);
+      store.completeTask("first-steps");
+    }
+
+    // Gravity + jump (latched on keydown so a quick tap isn't missed)
+    const grounded = pos.current.y <= 0.001;
+    if (jumpQueued.current && grounded && !uiBlocked) velY.current = JUMP;
+    jumpQueued.current = false;
+    velY.current -= GRAVITY * dt;
+    pos.current.y = Math.max(0, pos.current.y + velY.current * dt);
+    if (pos.current.y === 0) velY.current = 0;
+
+    // Apply to character
+    if (group.current) {
+      group.current.position.copy(pos.current);
+      group.current.rotation.y = faceYaw.current;
+    }
+
+    // Orbit follow camera (mouse-controlled yaw + pitch)
+    const cp = camPitch.current;
+    const horiz = CAM_DIST * Math.cos(cp);
+    const vert = CAM_DIST * Math.sin(cp) + 1.4;
+    const camFwd = new THREE.Vector3(Math.sin(camYaw.current), 0, Math.cos(camYaw.current));
+    const desired = pos.current.clone().addScaledVector(camFwd, -horiz).add(new THREE.Vector3(0, vert, 0));
+    state.camera.position.lerp(desired, 1 - Math.exp(-dt * 10));
+    state.camera.lookAt(pos.current.x, pos.current.y + 1.6, pos.current.z);
+
+    if (isMoving !== moving) setMoving(isMoving);
+    if (!!run !== running) setRunning(!!run);
+
+    // Throttled store sync for minimap / tasks
+    sinceSync.current += dt;
+    if (sinceSync.current > 0.12) {
+      sinceSync.current = 0;
+      store.setPlayerPos([pos.current.x, pos.current.y, pos.current.z]);
+    }
+  });
+
+  return (
+    <group ref={group} position={[0, 0, 8]}>
+      <BlockyCharacter moving={moving} running={running} />
+    </group>
+  );
+}

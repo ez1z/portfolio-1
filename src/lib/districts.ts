@@ -1,6 +1,6 @@
-// District registry — the single source of truth for "where the camera goes".
-// Every "fly to X" in the app is just a pose lookup here (see plan: camera = data).
-// Phase 1 only uses `overview`; the rest are seeded for Phase 2's camera rig.
+// Districts as walkable places. `center` is where the camera/character teleports to and
+// the zone tasks check against. (Camera poses from the old fly-camera are gone — the
+// Player controller owns the camera now.)
 
 export type DistrictId =
   | "overview"
@@ -10,48 +10,18 @@ export type DistrictId =
   | "contact"
   | "observatory";
 
-export interface CameraPose {
-  /** Camera world position. */
-  position: [number, number, number];
-  /** Point the camera looks at. */
-  lookAt: [number, number, number];
-}
-
 export interface District {
   id: DistrictId;
   label: string;
-  pose: CameraPose;
+  /** Ground-plane center [x, z]. */
+  center: [number, number];
 }
 
 export const DISTRICTS: Record<DistrictId, District> = {
-  overview: {
-    id: "overview",
-    label: "City",
-    pose: { position: [20, 14, 20], lookAt: [0, 2, 0] },
-  },
-  engineering: {
-    id: "engineering",
-    label: "Projects",
-    pose: { position: [10, 7, 14], lookAt: [4, 1, 0] },
-  },
-  education: {
-    id: "education",
-    label: "Education",
-    pose: { position: [-12, 7, 12], lookAt: [-6, 1, 0] },
-  },
-  achievement: {
-    id: "achievement",
-    label: "Achievements",
-    pose: { position: [-12, 8, -12], lookAt: [-5, 1, -6] },
-  },
-  contact: {
-    id: "contact",
-    label: "Contact",
-    pose: { position: [14, 7, -12], lookAt: [6, 1, -6] },
-  },
-  observatory: {
-    id: "observatory",
-    label: "Observatory",
-    pose: { position: [0, 26, 22], lookAt: [0, 12, 0] },
-  },
+  overview:    { id: "overview",    label: "City",         center: [0, 8] },
+  engineering: { id: "engineering", label: "Projects",     center: [5, 0] },
+  education:   { id: "education",   label: "Education",     center: [-9, 2] },
+  achievement: { id: "achievement", label: "Achievements", center: [-9, -9] },
+  contact:     { id: "contact",     label: "Contact",      center: [9, -9] },
+  observatory: { id: "observatory", label: "Observatory",  center: [0, -16] },
 };
