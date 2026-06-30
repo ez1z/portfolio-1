@@ -19,7 +19,7 @@ const RUN = 32;
 const GRAVITY = 22;
 const JUMP = 8.5;
 const CAM_DIST = 9;
-const CAM_HEIGHT = 5;
+const TURN_RATE = 8; // shared rate for facing-lerp AND peek decay (equal => no heading overshoot)
 
 // World bounds (computed once from OSM data, ~±2993m × ±2772m)
 const B = getBounds();
@@ -129,20 +129,28 @@ export default function Player() {
       velY.current = 0;
       camOffset.current = 0; // clear peek so camera lands directly behind
       store.clearTeleport();
+      const cp0 = camPitch.current;
       const snapFwd = new THREE.Vector3(Math.sin(faceYaw.current), 0, Math.cos(faceYaw.current));
-      state.camera.position.copy(pos.current).addScaledVector(snapFwd, -CAM_DIST).add(new THREE.Vector3(0, CAM_HEIGHT, 0));
+      state.camera.position
+        .copy(pos.current)
+        .addScaledVector(snapFwd, -CAM_DIST * Math.cos(cp0))
+        .add(new THREE.Vector3(0, CAM_DIST * Math.sin(cp0) + 1.4, 0));
     }
-
-    // Camera yaw = Steve's facing + decaying mouse peek offset.
-    // Movement input is computed from this same yaw so screen-forward = away-from-camera.
-    const camYaw = faceYaw.current + camOffset.current;
 
     const uiBlocked = store.terminalOpen || !!store.activeWindow;
     const k = keys.current;
     const f = (!uiBlocked && (k.KeyW || k.ArrowUp) ? 1 : 0) - (!uiBlocked && (k.KeyS || k.ArrowDown) ? 1 : 0);
     const s = (!uiBlocked && (k.KeyD || k.ArrowRight) ? 1 : 0) - (!uiBlocked && (k.KeyA || k.ArrowLeft) ? 1 : 0);
     const run = !uiBlocked && (k.ShiftLeft || k.ShiftRight);
+    const hasInput = f !== 0 || s !== 0;
 
+    // Peek offset eases back to 0 while steering — decay BEFORE deriving the yaw so the same
+    // shrunk offset feeds camYaw, the movement basis, and the facing target this frame.
+    if (hasInput) camOffset.current = THREE.MathUtils.damp(camOffset.current, 0, TURN_RATE, dt);
+
+    // Camera yaw = Steve's facing + decaying mouse peek offset. Movement is computed from this
+    // same yaw so screen-forward = away-from-camera.
+    const camYaw = faceYaw.current + camOffset.current;
     const fwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
     // screen-right = cross(forward, up); the old sign was flipped (A/D were swapped).
     const right = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw));
@@ -150,11 +158,11 @@ export default function Player() {
     const isMoving = move.lengthSq() > 0.0001;
 
     if (isMoving) {
-      // Peek offset eases back to 0 while walking so camera swings behind Steve.
-      camOffset.current = THREE.MathUtils.damp(camOffset.current, 0, 3, dt);
       move.normalize();
       const targetYaw = Math.atan2(move.x, move.z);
-      faceYaw.current = lerpAngle(faceYaw.current, targetYaw, 1 - Math.exp(-dt * 14));
+      // faceYaw lerp rate == peek decay rate (TURN_RATE) => a peek converts to at most an equal
+      // facing change: amplification factor exactly 1, no heading overshoot or spin.
+      faceYaw.current = lerpAngle(faceYaw.current, targetYaw, 1 - Math.exp(-dt * TURN_RATE));
       const speed = (run ? RUN : WALK) * dt;
       const nx = pos.current.x + move.x * speed;
       const nz = pos.current.z + move.z * speed;
