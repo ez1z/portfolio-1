@@ -14,7 +14,7 @@ import { project, polygonAABB, bbox } from "./geo.mjs";
   const [, z] = project(63.5, 39.08, 63.5, 39.07);
   assert.ok(z < 0, "north is -z");
 }
-// project: 0.01 deg lon at lat 39 ~ 864 m (111320*cos39*0.01)
+// project: 0.01 deg lon at lat 39 ~ 865 m (111320*cos39*0.01)
 {
   const [x] = project(63.51, 39.0, 63.5, 39.0);
   assert.ok(Math.abs(x - 865) < 10, `~865m got ${x}`);

@@ -9,7 +9,8 @@ import { useAstra } from "@/lib/store";
 export default function Prompt() {
   const nearby = useAstra((s) => s.nearby);
   const activeWindow = useAstra((s) => s.activeWindow);
-  const show = !!nearby && !activeWindow;
+  const terminalOpen = useAstra((s) => s.terminalOpen);
+  const show = !!nearby && !activeWindow && !terminalOpen;
 
   return (
     <AnimatePresence>

@@ -48,6 +48,7 @@ feats.forEach((f, i) => {
     for (let k = 0; k < pts.length - 1; k++) {
       roads.push([round(pts[k][0]), round(pts[k][1]), round(pts[k+1][0]), round(pts[k+1][1]), width]);
     }
+    // ponytail: only LineString water (canals) baked; Polygon lakes/reservoirs skipped — Türkmenabat is canals
   } else if ((p.waterway || p.natural === "water" || p.water) && g.type === "LineString") {
     const pts = g.coordinates.map(([lo, la]) => P(lo, la));
     for (let k = 0; k < pts.length - 1; k++) {
