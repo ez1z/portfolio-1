@@ -18,10 +18,10 @@ export interface District {
 }
 
 export const DISTRICTS: Record<DistrictId, District> = {
-  overview:    { id: "overview",    label: "City",         center: [0, 8] },
-  engineering: { id: "engineering", label: "Projects",     center: [5, 0] },
-  education:   { id: "education",   label: "Education",     center: [-9, 2] },
-  achievement: { id: "achievement", label: "Achievements", center: [-9, -9] },
-  contact:     { id: "contact",     label: "Contact",      center: [9, -9] },
-  observatory: { id: "observatory", label: "Observatory",  center: [0, -16] },
+  overview:    { id: "overview",    label: "City Center",  center: [0, 0] },
+  engineering: { id: "engineering", label: "Projects",     center: [180, -120] },
+  education:   { id: "education",   label: "Education",    center: [-260, 140] },
+  achievement: { id: "achievement", label: "Achievements", center: [-200, -300] },
+  contact:     { id: "contact",     label: "Contact",      center: [320, 240] },
+  observatory: { id: "observatory", label: "Observatory",  center: [0, -480] },
 };

@@ -15,6 +15,12 @@ import PulseWindow from "@/components/windows/PulseWindow";
 import UniPathWindow from "@/components/windows/UniPathWindow";
 import AegisWindow from "@/components/windows/AegisWindow";
 import PartnerUpWindow from "@/components/windows/PartnerUpWindow";
+import AboutWindow from "@/components/windows/AboutWindow";
+import ExperienceWindow from "@/components/windows/ExperienceWindow";
+import AchievementsWindow from "@/components/windows/AchievementsWindow";
+import ContactWindow from "@/components/windows/ContactWindow";
+import ResumeWindow from "@/components/windows/ResumeWindow";
+import SettingsWindow from "@/components/windows/SettingsWindow";
 
 const DESKTOP_TITLES = Object.fromEntries(DESKTOP_ITEMS.map((i) => [i.id, i.label]));
 
@@ -24,6 +30,12 @@ const CONTENT: Record<string, ComponentType> = {
   unipath: UniPathWindow,
   aegis: AegisWindow,
   partnerup: PartnerUpWindow,
+  about: AboutWindow,
+  experience: ExperienceWindow,
+  achievements: AchievementsWindow,
+  contact: ContactWindow,
+  resume: ResumeWindow,
+  settings: SettingsWindow,
 };
 
 export default function Window() {

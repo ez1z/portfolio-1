@@ -85,9 +85,9 @@ export function steveFaceTexture(): THREE.Texture {
     [H, H, H, H, H, H, H, H],
     [F, F, F, F, F, F, F, F],
     [F, E, P, F, F, P, E, F],
-    [F, F, F, M, M, F, F, F],
-    [F, F, M, M, M, M, F, F],
-    [F, M, F, F, F, F, M, F],
+    [F, F, F, F, F, F, F, F],
+    [F, M, F, F, F, F, M, F], // mouth corners up — smile
+    [F, F, M, M, M, M, F, F], // mouth base
     [F, F, F, F, F, F, F, F],
   ];
   const c = document.createElement("canvas");

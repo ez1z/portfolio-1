@@ -1,64 +1,28 @@
-// Deterministic city layout — shared by the renderer (City.tsx) and the character
-// collider (Player.tsx) so what you see is exactly what you collide with. Footprints are
-// axis-aligned boxes, which makes street-level AABB collision trivial and exact.
+// Real Türkmenabat layout, baked from OSM (scripts/build-city.mjs) into
+// city.generated.json. Buildings are axis-aligned boxes in meters (1 unit = 1 m);
+// the renderer (City.tsx) and the collider (Player.tsx) share this exact data.
+import data from "./city.generated.json";
+
+export const CITY_PALETTE = ["#3b4252", "#434c5e", "#2e3440", "#4c566a", "#d8dee9", "#c8d0dc", "#bcc6d4", "#aeb9c9"];
 
 export interface Building {
   key: number;
-  x: number;
-  z: number;
-  w: number; // footprint width (x)
-  d: number; // footprint depth (z)
-  h: number; // height
-  glassish: boolean;
+  x: number; z: number; w: number; d: number; h: number;
   color: string;
 }
 
-const DARK = ["#3b4252", "#434c5e", "#2e3440", "#4c566a"];
-const LIGHT = ["#d8dee9", "#c8d0dc", "#bcc6d4", "#aeb9c9"];
-
-function rng(seed: number) {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
 let cache: Building[] | null = null;
-
 export function getBuildings(): Building[] {
   if (cache) return cache;
-  const rand = rng(42);
-  const out: Building[] = [];
-  const span = 6;
-  let key = 0;
-  for (let gx = -span; gx <= span; gx++) {
-    for (let gz = -span; gz <= span; gz++) {
-      if (gx === 0 || gz === 0) continue; // road avenues stay clear
-      if (rand() < 0.18) continue; // parks/plazas
-      const central = Math.abs(gx) + Math.abs(gz) < 5;
-      const h = 1.2 + rand() * (central ? 9 : 4);
-      const w = 1.0 + rand() * 0.7;
-      const dark = rand() < 0.5;
-      out.push({
-        key: key++,
-        x: gx * 2.6,
-        z: gz * 2.6,
-        w,
-        d: w,
-        h,
-        glassish: dark,
-        color: dark ? DARK[Math.floor(rand() * DARK.length)] : LIGHT[Math.floor(rand() * LIGHT.length)],
-      });
-    }
-  }
-  cache = out;
-  return out;
+  cache = data.buildings.map((b, key) => ({
+    key, x: b[0], z: b[1], w: b[2], d: b[3], h: b[4], color: CITY_PALETTE[b[5]] ?? CITY_PALETTE[0],
+  }));
+  return cache;
 }
 
-/** Collider footprints: buildings + the project landmark towers. */
-export interface Box {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number;
-}
+export function getBounds() { return data.bounds; }
+export function getRoads(): number[][] { return data.roads; }
+export function getWater(): number[][] { return data.water; }
+export function getLabels(): { name: string; x: number; z: number }[] { return data.labels; }
+
+export interface Box { x: number; z: number; w: number; d: number; h: number; }
