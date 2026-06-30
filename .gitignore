@@ -42,3 +42,11 @@ next-env.d.ts
 
 # mcp browser scratch
 .playwright-mcp/
+
+# AI / agent tooling (local only)
+prompt.md
+AGENTS.md
+CLAUDE.md
+docs/superpowers/
+.cursor/
+.claude/

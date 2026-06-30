@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio
 
-## Getting Started
+An interactive 3D portfolio built as a futuristic city you can explore. Projects are districts, résumé sections are apps on a glass desktop, and a hidden terminal controls weather, time of day, and navigation.
 
-First, run the development server:
+Built with **Next.js 16**, **React Three Fiber**, and real OpenStreetMap data for [Türkmenabat](https://www.openstreetmap.org/).
+
+**Live demo:** deploy to Vercel or run locally (see below).
+
+## Features
+
+- **Explorable city** — Walk a meter-scale 3D map generated from OSM building footprints
+- **District-based navigation** — Engineering (projects), Education, Achievements, Contact, and a locked Observatory ending
+- **Desktop UI** — macOS-style windows for About, Experience, Projects, Achievements, Resume, Contact, and Settings
+- **Terminal** — Press `` ` `` for commands like `help`, `goto pulse`, `night`, `rain`, `stats`, and easter eggs
+- **Live GitHub stats** — Optional `GITHUB_TOKEN` for richer API data; powers the `stats` command and city growth cues
+- **Accessible fallback** — Simplified 2D experience when WebGL is unavailable
+
+## Projects in the city
+
+| Building | Project | Stack highlights |
+|----------|---------|------------------|
+| Hospital | [Pulse](https://github.com/ez1z/pulse) | Next.js, Prisma, Gmail API |
+| University Campus | [UniPath](https://github.com/ez1z/unipath) | Next.js, Supabase, Gemini |
+| Command Center | [Aegis](https://github.com/ez1z/aegis) | Flutter, offline-first |
+| Tech Office | [PartnerUp](https://github.com/ez1z/partnerup) | Realtime party game |
+
+Each building opens an interactive project window with live demos where available.
+
+## Getting started
+
+**Requirements:** Node.js 20+, npm
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create `.env.local` (optional):
 
-## Learn More
+```bash
+# Raises GitHub API rate limits for /api/github and the `stats` terminal command
+GITHUB_TOKEN=ghp_...
+```
 
-To learn more about Next.js, take a look at the following resources:
+Works without a token; unauthenticated limits apply.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Regenerating the city mesh
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Building geometry is baked from `export.geojson` into `src/lib/city.generated.json`:
 
-## Deploy on Vercel
+```bash
+npm run build:city
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Re-run whenever the OSM export changes.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start development server |
+| `npm run build` | Production build |
+| `npm run start` | Serve production build |
+| `npm run lint` | Run ESLint |
+| `npm run build:city` | Bake OSM GeoJSON → city mesh JSON |
+
+## Tech stack
+
+- [Next.js 16](https://nextjs.org/) (App Router)
+- [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) + [Drei](https://github.com/pmndrs/drei) + postprocessing
+- [Zustand](https://github.com/pmndrs/zustand) for client state
+- [Framer Motion](https://www.framer.com/motion/) for UI motion
+- [Tailwind CSS 4](https://tailwindcss.com/)
+
+## Deploy
+
+Deploy on [Vercel](https://vercel.com/new). Set `GITHUB_TOKEN` in project settings if you want full GitHub API access in production.
+
+## License
+
+Private — all rights reserved.
