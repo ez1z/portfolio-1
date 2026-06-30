@@ -13,6 +13,7 @@ import Terminal from "@/components/ui/Terminal";
 import DevMode from "@/components/ui/DevMode";
 import Minimap from "@/components/ui/Minimap";
 import Prompt from "@/components/ui/Prompt";
+import Signage from "@/components/ui/Signage";
 import Tasks from "@/components/ui/Tasks";
 import EndingOverlay from "@/components/ui/EndingOverlay";
 import Fallback from "@/components/ui/Fallback";
@@ -41,6 +42,7 @@ export default function Experience() {
       <Scene />
       <Desktop />
       <Minimap />
+      <Signage />
       <Prompt />
       <Tasks />
       <Window />

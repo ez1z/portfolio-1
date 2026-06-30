@@ -22,11 +22,14 @@ function Landmark({ project, index }: { project: Project; index: number }) {
   const wireframe = useAstra((s) => s.wireframe);
   const dataReady = useAstra((s) => s.dataReady);
 
+  const [px, , pz] = useAstra((s) => s.playerPos);
+
   const growRef = useRef<THREE.Group>(null);
   const grow = useRef(STUB); // scaleY: STUB → 1
 
   const [x, , z] = project.position;
   const h = project.height;
+  const dist = Math.round(Math.hypot(px - x, pz - z));
 
   useFrame((_, delta) => {
     const target = dataReady ? 1 : STUB;
@@ -76,15 +79,13 @@ function Landmark({ project, index }: { project: Project; index: number }) {
         </mesh>
       </group>
 
-      {/* Name tag on hover */}
-      {hovered && (
-        <Html position={[0, h + 1.4, 0]} center distanceFactor={18} zIndexRange={[10, 0]}>
-          <div className="pointer-events-none -translate-y-2 whitespace-nowrap rounded-lg border border-white/20 bg-black/70 px-3 py-1.5 text-center backdrop-blur">
-            <div className="text-sm font-medium text-white">{project.name}</div>
-            <div className="text-[10px] text-slate-300/80">{project.building}</div>
-          </div>
-        </Html>
-      )}
+      {/* Always-on billboard: name + live distance; hover swaps to the building type. */}
+      <Html position={[0, h + 1.4, 0]} center distanceFactor={40} zIndexRange={[10, 0]}>
+        <div className="pointer-events-none -translate-y-2 whitespace-nowrap rounded-lg border border-white/20 bg-black/70 px-3 py-1.5 text-center backdrop-blur">
+          <div className="text-sm font-medium text-white">{project.name}</div>
+          <div className="text-[10px] text-slate-300/80">{hovered ? project.building : `${dist} m`}</div>
+        </div>
+      </Html>
     </group>
   );
 }

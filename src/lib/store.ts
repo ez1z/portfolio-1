@@ -36,6 +36,10 @@ interface AstraState {
   nearby: { id: string; label: string; dist: number } | null;
   setNearby: (n: { id: string; label: string; dist: number } | null) => void;
 
+  /** Nearest landmarks with direction + distance for the wayfinding HUD (Player-written). */
+  signposts: { id: string; label: string; dist: number; arrow: string }[];
+  setSignposts: (s: { id: string; label: string; dist: number; arrow: string }[]) => void;
+
   /** Teleport request consumed by the Player controller, then cleared. */
   teleportTarget: [number, number, number] | null;
   requestTeleport: (p: [number, number, number]) => void;
@@ -81,6 +85,9 @@ export const useAstra = create<AstraState>((set, get) => ({
 
   nearby: null,
   setNearby: (nearby) => set({ nearby }),
+
+  signposts: [],
+  setSignposts: (signposts) => set({ signposts }),
 
   teleportTarget: null,
   requestTeleport: (teleportTarget) => set({ teleportTarget }),

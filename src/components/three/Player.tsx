@@ -13,6 +13,7 @@ import { getBuildings, getBounds } from "@/lib/cityData";
 import { PROJECTS } from "@/lib/projects";
 import { INTERACTABLES } from "@/lib/interactables";
 import { nearest } from "@/lib/proximity";
+import { arrowFor } from "@/lib/bearing";
 import { useAstra } from "@/lib/store";
 
 const ENTER_RADIUS = 7; // meters — how close before the "Press Enter" prompt shows
@@ -222,6 +223,19 @@ export default function Player() {
         ? { id: n.item.id, label: n.item.label, dist: Math.round(n.dist) }
         : null;
       if (next?.id !== cur?.id || next?.dist !== cur?.dist) store.setNearby(next);
+
+      // Wayfinding HUD: nearest 4 landmarks with a direction arrow (relative to facing) + meters.
+      const signposts = INTERACTABLES
+        .map((it) => ({ it, d: Math.hypot(pos.current.x - it.x, pos.current.z - it.z) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 4)
+        .map(({ it, d }) => ({
+          id: it.id,
+          label: it.label,
+          dist: Math.round(d),
+          arrow: arrowFor(pos.current.x, pos.current.z, it.x, it.z, faceYaw.current),
+        }));
+      store.setSignposts(signposts);
     }
   });
 
