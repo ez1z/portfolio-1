@@ -11,7 +11,11 @@ import * as THREE from "three";
 import BlockyCharacter from "./BlockyCharacter";
 import { getBuildings, getBounds } from "@/lib/cityData";
 import { PROJECTS } from "@/lib/projects";
+import { INTERACTABLES } from "@/lib/interactables";
+import { nearest } from "@/lib/proximity";
 import { useAstra } from "@/lib/store";
+
+const ENTER_RADIUS = 7; // meters — how close before the "Press Enter" prompt shows
 
 const R = 0.5; // player radius
 const WALK = 14;  // m/s — real city is large
@@ -73,6 +77,10 @@ export default function Player() {
       if (blockedInUI()) return;
       keys.current[e.code] = true;
       if (e.code === "Space") jumpQueued.current = true; // latch so quick taps register
+      if (e.code === "Enter") {
+        const s = useAstra.getState();
+        if (s.nearby && !s.activeWindow && !s.terminalOpen) s.openWindow(s.nearby.id);
+      }
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => {
@@ -206,6 +214,14 @@ export default function Player() {
     if (sinceSync.current > 0.12) {
       sinceSync.current = 0;
       store.setPlayerPos([pos.current.x, pos.current.y, pos.current.z]);
+
+      // Proximity prompt: nearest interactable within ENTER_RADIUS (Press Enter to open).
+      const n = nearest(pos.current.x, pos.current.z, INTERACTABLES);
+      const cur = store.nearby;
+      const next = n && n.dist < ENTER_RADIUS
+        ? { id: n.item.id, label: n.item.label, dist: Math.round(n.dist) }
+        : null;
+      if (next?.id !== cur?.id || next?.dist !== cur?.dist) store.setNearby(next);
     }
   });
 

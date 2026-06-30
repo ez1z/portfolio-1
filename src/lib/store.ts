@@ -32,6 +32,10 @@ interface AstraState {
   playerPos: [number, number, number];
   setPlayerPos: (p: [number, number, number]) => void;
 
+  /** Nearest interactable within interact range, written by the Player controller. */
+  nearby: { id: string; label: string; dist: number } | null;
+  setNearby: (n: { id: string; label: string; dist: number } | null) => void;
+
   /** Teleport request consumed by the Player controller, then cleared. */
   teleportTarget: [number, number, number] | null;
   requestTeleport: (p: [number, number, number]) => void;
@@ -74,6 +78,9 @@ export const useAstra = create<AstraState>((set, get) => ({
 
   playerPos: [0, 0, 8],
   setPlayerPos: (playerPos) => set({ playerPos }),
+
+  nearby: null,
+  setNearby: (nearby) => set({ nearby }),
 
   teleportTarget: null,
   requestTeleport: (teleportTarget) => set({ teleportTarget }),
